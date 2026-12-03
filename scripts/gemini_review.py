@@ -85,9 +85,14 @@ def main() -> int:
 
 
 def publish(body: str) -> None:
+    visible = body.replace(MARKER, "").strip() + "\n"
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
-        Path(summary_path).write_text(body.replace(MARKER, "").strip() + "\n", encoding="utf-8")
+        Path(summary_path).write_text(visible, encoding="utf-8")
+    output = os.environ.get("REVIEW_OUTPUT", "")
+    if output:
+        Path(output).write_text(visible, encoding="utf-8")
+        print(f"Review file: {output}")
     pull_number = os.environ.get("PR_NUMBER", "")
     if not pull_number:
         print("Review written to the job summary.")
