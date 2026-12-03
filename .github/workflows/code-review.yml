@@ -17,7 +17,7 @@ on:
         description: "Gemini model id"
         required: false
         type: string
-        default: gemini-4-neon
+        default: gemini-4-hydrogen
       workflows-ref:
         description: "Git ref in jsim-coder/github-workflows for the rubric and reviewer"
         required: false

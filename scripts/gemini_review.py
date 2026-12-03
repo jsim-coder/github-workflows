@@ -15,6 +15,7 @@ import urllib.request
 from pathlib import Path
 
 MARKER = "<!-- standardised-code-review -->"
+MODEL_FALLBACKS = ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite")
 COMMENT_LIMIT = 60000
 DIFF_LIMIT = 100000
 CONTEXT_FILES = ("SECURITY.md", "docs/security/README.md", "AGENTS.md")
@@ -61,7 +62,11 @@ def request_review(results: list[dict], scan_note: str | None) -> dict:
         )
 
     prompt = build_prompt(results, scan_note)
-    model = os.environ.get("REVIEW_MODEL") or "gemini-4-neon"
+    requested = os.environ.get("REVIEW_MODEL") or "gemini-4-hydrogen"
+    models = []
+    for name in (requested, *MODEL_FALLBACKS):
+        if name not in models:
+            models.append(name)
     schema = {
         "type": "object",
         "properties": {
@@ -98,14 +103,19 @@ def request_review(results: list[dict], scan_note: str | None) -> dict:
     ]
 
     last_error: Exception | None = None
-    for body in variants:
-        try:
-            payload = call_model(model, body, api_key)
-            return parse_review(response_text(payload))
-        except ReviewError as exc:
-            last_error = exc
-            if not str(exc).startswith("Gemini API 400"):
-                raise
+    for model in models:
+        for body in variants:
+            try:
+                payload = call_model(model, body, api_key)
+                os.environ["REVIEW_MODEL"] = model
+                return parse_review(response_text(payload))
+            except ReviewError as exc:
+                last_error = exc
+                text = str(exc)
+                if "limit: 0" in text:
+                    break
+                if not text.startswith("Gemini API 400"):
+                    raise
     assert last_error is not None
     raise last_error
 
@@ -139,7 +149,7 @@ def call_model(model: str, body: dict, api_key: str) -> dict:
                 return json.loads(response.read().decode())
         except urllib.error.HTTPError as exc:
             detail = redact(exc.read().decode(errors="replace")[:2000])
-            if exc.code in {429, 500, 503} and attempt == 0:
+            if exc.code in {429, 500, 503} and attempt == 0 and "limit: 0" not in detail:
                 time.sleep(5)
                 continue
             raise ReviewError(f"Gemini API {exc.code}: {detail}") from None
@@ -356,7 +366,7 @@ def render_review(review: dict, results: list[dict], scan_note: str | None, erro
         MARKER,
         "## Code review",
         "",
-        f"Reviewed `{os.environ['HEAD_SHA'][:7]}` with `{os.environ.get('REVIEW_MODEL') or 'gemini-4-neon'}`.",
+        f"Reviewed `{os.environ['HEAD_SHA'][:7]}` with `{os.environ.get('REVIEW_MODEL') or 'gemini-4-hydrogen'}`.",
         "",
         summary,
         "",
