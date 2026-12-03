@@ -18,6 +18,11 @@ on:
         required: false
         type: string
         default: gemini-4-neon
+      workflows-ref:
+        description: "Git ref in jsim-coder/github-workflows for the rubric and reviewer"
+        required: false
+        type: string
+        default: main
     secrets:
       GEMINI_API_KEY:
         required: true
@@ -78,11 +83,11 @@ jobs:
 
       - name: Fetch the shared rubric and reviewer
         env:
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          WORKFLOWS_REF: ${{ inputs.workflows-ref }}
         run: |
           root="${RUNNER_TEMP}/central-workflows"
           mkdir -p "$root/prompts" "$root/scripts"
-          ref="${WORKFLOW_SHA:-main}"
+          ref="${WORKFLOWS_REF:-main}"
           base="https://raw.githubusercontent.com/jsim-coder/github-workflows/${ref}"
           curl -fsSL --retry 3 -o "$root/prompts/review-rubric.md" "$base/prompts/review-rubric.md"
           curl -fsSL --retry 3 -o "$root/scripts/gemini_review.py" "$base/scripts/gemini_review.py"
