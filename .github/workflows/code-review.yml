@@ -77,10 +77,13 @@ jobs:
           exit 0
 
       - name: Fetch the shared rubric and reviewer
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           root="${RUNNER_TEMP}/central-workflows"
           mkdir -p "$root/prompts" "$root/scripts"
-          base="https://raw.githubusercontent.com/jsim-coder/github-workflows/main"
+          ref="${WORKFLOW_SHA:-main}"
+          base="https://raw.githubusercontent.com/jsim-coder/github-workflows/${ref}"
           curl -fsSL --retry 3 -o "$root/prompts/review-rubric.md" "$base/prompts/review-rubric.md"
           curl -fsSL --retry 3 -o "$root/scripts/gemini_review.py" "$base/scripts/gemini_review.py"
           echo "CENTRAL_ROOT=$root" >> "$GITHUB_ENV"
