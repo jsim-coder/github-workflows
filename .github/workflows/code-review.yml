@@ -23,6 +23,11 @@ on:
         required: false
         type: string
         default: main
+      base:
+        description: "On-demand only. Git ref to compare against. Empty reviews the latest commit."
+        required: false
+        type: string
+        default: ""
     secrets:
       GEMINI_API_KEY:
         required: true
@@ -32,7 +37,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: code-review-${{ github.repository }}-${{ github.event.pull_request.number }}
+  group: code-review-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,20 +45,54 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out the pull request
+      - name: Check out the repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+
+      - name: Resolve the commits to review
+        id: range
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REQUESTED_BASE: ${{ inputs.base }}
+        run: |
+          if [ -n "$PR_HEAD" ]; then
+            echo "head=$PR_HEAD" >> "$GITHUB_OUTPUT"
+            echo "base=$PR_BASE" >> "$GITHUB_OUTPUT"
+            echo "pr=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          head="$(git rev-parse HEAD)"
+          if [ -n "$REQUESTED_BASE" ]; then
+            git fetch --no-tags origin "$REQUESTED_BASE" || true
+            if git rev-parse --verify --quiet "${REQUESTED_BASE}^{commit}" >/dev/null; then
+              base="$(git rev-parse "${REQUESTED_BASE}^{commit}")"
+            elif git rev-parse --verify --quiet "origin/${REQUESTED_BASE}^{commit}" >/dev/null; then
+              base="$(git rev-parse "origin/${REQUESTED_BASE}^{commit}")"
+            else
+              echo "Could not resolve base ref: $REQUESTED_BASE" >&2
+              exit 1
+            fi
+          elif git rev-parse --verify --quiet HEAD~1 >/dev/null; then
+            base="$(git rev-parse HEAD~1)"
+          else
+            base="$(git hash-object -t tree --stdin </dev/null)"
+          fi
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "pr=" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Scan the pull request with Semgrep
+      - name: Scan the change with Semgrep
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.range.outputs.base }}
         run: |
           python -m pip install --disable-pip-version-check semgrep
           set +e
@@ -100,10 +139,10 @@ jobs:
           REVIEW_LANGUAGE: ${{ inputs.language }}
           REVIEW_MODEL: ${{ inputs.model }}
           STRICT_SECURITY: ${{ inputs.strict-security }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.range.outputs.pr }}
           REPOSITORY: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
