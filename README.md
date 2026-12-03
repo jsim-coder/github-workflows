@@ -30,7 +30,7 @@ Each product repository needs its own caller and its own copy of the API key. It
 
 1. Create an Actions secret named `GEMINI_API_KEY`. Use a key from [Google AI Studio](https://aistudio.google.com/apikey).
 2. Add `.github/workflows/code-review.yml` with the caller below.
-3. Replace both copies of `<commit-sha>` with the same full 40-character commit from this repository. That commit must contain `.github/workflows/code-review.yml`, `prompts/review-rubric.md`, and `scripts/gemini_review.py`. Pin a commit rather than a branch: the workflow receives the API key, so a later change on a branch name would run with that secret.
+3. Replace both copies of `<commit-sha>` with the same full 40-character commit from this repository. That commit must contain `.github/workflows/code-review.yml`, `prompts/review-rubric.md`, and `scripts/gemini_review.py`. A known-good pin is `2e70518adfafbabc537d7cbc01a26fdf17287eba`. Pin a commit rather than a branch: the workflow receives the API key, so a later change on a branch name would run with that secret.
 4. Set `language` to the stack the reviewer should expect.
 5. Allow GitHub Actions on the repository. The caller grants `contents: read` and `pull-requests: write`.
 
