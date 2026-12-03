@@ -112,7 +112,7 @@ def request_review(results: list[dict], scan_note: str | None) -> dict:
             except ReviewError as exc:
                 last_error = exc
                 text = str(exc)
-                if "limit: 0" in text:
+                if "limit: 0" in text or text.startswith("Gemini API 503"):
                     break
                 if not text.startswith("Gemini API 400"):
                     raise
