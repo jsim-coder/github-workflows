@@ -198,7 +198,7 @@ def call_model(model: str, body: dict, api_key: str) -> dict:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=180) as response:
+            with urllib.request.urlopen(request, timeout=600) as response:
                 return json.loads(response.read().decode())
         except urllib.error.HTTPError as exc:
             detail = redact(exc.read().decode(errors="replace")[:2000])
